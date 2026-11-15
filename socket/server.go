@@ -8,50 +8,57 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
-type SocketServer struct {
-	Mu    sync.RWMutex
-	Rooms map[string][]*websocket.Conn
-}
+/*
+- a map of rooms
+- each key is a room name
+- each room is a slice of websocket connections
+*/
+type roomsMap map[string][]*websocket.Conn
 
-func (s *SocketServer) Join(room string, socket *websocket.Conn) {
-	s.Mu.Lock()
-	defer s.Mu.Unlock()
+var (
+	rooms roomsMap = make(roomsMap)
+	mu    sync.RWMutex
+)
+
+func Join(room string, socket *websocket.Conn) {
+	mu.Lock()
+	defer mu.Unlock()
 
 	// see if room already exists
-	if _, ok := s.Rooms[room]; !ok {
-		s.Rooms[room] = []*websocket.Conn{}
+	if _, ok := rooms[room]; !ok {
+		rooms[room] = []*websocket.Conn{}
 	}
 
-	socketsInRoom := s.Rooms[room]
+	socketsInRoom := rooms[room]
 	socketsInRoom = append(socketsInRoom, socket)
-	s.Rooms[room] = socketsInRoom
+	rooms[room] = socketsInRoom
 }
 
-func (s *SocketServer) Leave(room string, socket *websocket.Conn) {
-	s.Mu.Lock()
-	defer s.Mu.Unlock()
+func Leave(room string, socket *websocket.Conn) {
+	mu.Lock()
+	defer mu.Unlock()
 
-	for i, v := range s.Rooms[room] {
+	for i, v := range rooms[room] {
 		if v == socket {
 
-			updatedRoom := slices.Delete(s.Rooms[room], i, i+1)
+			updatedRoom := slices.Delete(rooms[room], i, i+1)
 
 			// remove room from map if nobody in there anymore
 			if len(updatedRoom) == 0 {
-				delete(s.Rooms, room)
+				delete(rooms, room)
 			} else {
-				s.Rooms[room] = updatedRoom
+				rooms[room] = updatedRoom
 			}
 			break
 		}
 	}
 }
 
-func (s *SocketServer) SendMessage(room string, messageType int, message []byte, socket *websocket.Conn) {
-	s.Mu.RLock()
-	defer s.Mu.RUnlock()
+func SendMessage(room string, messageType int, message []byte, socket *websocket.Conn) {
+	mu.RLock()
+	defer mu.RUnlock()
 
-	for _, conn := range s.Rooms[room] {
+	for _, conn := range rooms[room] {
 		// dont send to initial sender
 		if conn == socket {
 			continue

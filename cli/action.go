@@ -12,10 +12,6 @@ import (
 )
 
 func StartServer(ctx context.Context, c *cli.Command) error {
-	var rooms socket.SocketServer = socket.SocketServer{
-		Rooms: make(map[string][]*websocket.Conn),
-	}
-
 	flags := GetFlagConfig(c)
 
 	var shouldLog = false
@@ -38,20 +34,20 @@ func StartServer(ctx context.Context, c *cli.Command) error {
 
 		// join room
 		roomName := r.URL.Path
-		rooms.Join(roomName, conn)
+		socket.Join(roomName, conn)
 		logInfo(shouldLog, "someone joined room "+roomName)
 
 		for {
 			messageType, p, err := conn.ReadMessage()
 			if err != nil {
 				// leave room
-				rooms.Leave(roomName, conn)
+				socket.Leave(roomName, conn)
 				logInfo(shouldLog, "someone left room "+roomName)
 				return
 			}
 
 			// send message
-			rooms.SendMessage(roomName, messageType, p, conn)
+			socket.SendMessage(roomName, messageType, p, conn)
 		}
 	})
 
