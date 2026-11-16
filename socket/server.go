@@ -13,9 +13,9 @@ import (
 - each key is a room name
 - each room is a slice of websocket connections
 
-each user in room needs to be a pointer to a struct
-this will prevent slow connections from stalling other users message writes
-cause a range loop copies a user's mutex
+each user in room needs to be a pointer to a struct that has its own write mutex
+gorilla websocket only allows one concurrent write at a time, someone getting many
+messages at once could crash
 */
 type userInRoom struct {
 	conn *websocket.Conn
