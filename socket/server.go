@@ -12,12 +12,21 @@ import (
 - a map of rooms
 - each key is a room name
 - each room is a slice of websocket connections
+
+each user in room needs to be a pointer to a struct
+this will prevent slow connections from stalling other users message writes
+cause a range loop copies a user's mutex
 */
-type roomsMap map[string][]*websocket.Conn
+type userInRoom struct {
+	conn *websocket.Conn
+	mu   sync.Mutex
+}
+
+type roomsMap map[string][]*userInRoom
 
 var (
-	rooms roomsMap = make(roomsMap)
-	mu    sync.RWMutex
+	rooms roomsMap     = make(roomsMap)
+	mu    sync.RWMutex // project level mutex on rooms map
 )
 
 func Join(room string, socket *websocket.Conn) {
@@ -26,11 +35,13 @@ func Join(room string, socket *websocket.Conn) {
 
 	// see if room already exists
 	if _, ok := rooms[room]; !ok {
-		rooms[room] = []*websocket.Conn{}
+		rooms[room] = []*userInRoom{}
 	}
 
 	socketsInRoom := rooms[room]
-	socketsInRoom = append(socketsInRoom, socket)
+	socketsInRoom = append(socketsInRoom, &userInRoom{
+		conn: socket,
+	})
 	rooms[room] = socketsInRoom
 }
 
@@ -38,9 +49,8 @@ func Leave(room string, socket *websocket.Conn) {
 	mu.Lock()
 	defer mu.Unlock()
 
-	for i, v := range rooms[room] {
-		if v == socket {
-
+	for i, user := range rooms[room] {
+		if user.conn == socket {
 			updatedRoom := slices.Delete(rooms[room], i, i+1)
 
 			// remove room from map if nobody in there anymore
@@ -56,16 +66,22 @@ func Leave(room string, socket *websocket.Conn) {
 
 func SendMessage(room string, messageType int, message []byte, socket *websocket.Conn) {
 	mu.RLock()
-	defer mu.RUnlock()
+	users := rooms[room]
+	mu.RUnlock() // no need for read once users in room is copied
 
-	for _, conn := range rooms[room] {
+	for _, user := range users {
 		// dont send to initial sender
-		if conn == socket {
+		if user.conn == socket {
 			continue
 		}
 
-		if err := conn.WriteMessage(messageType, message); err != nil {
+		user.mu.Lock()
+		err := user.conn.WriteMessage(messageType, message)
+		user.mu.Unlock()
+
+		if err != nil {
 			logrus.Error(err) // log error and continue
+			return
 		}
 	}
 }
