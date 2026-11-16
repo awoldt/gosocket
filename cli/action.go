@@ -19,7 +19,7 @@ func StartServer(ctx context.Context, c *cli.Command) error {
 	if flags.Log {
 		shouldLog = true
 	}
-
+	port := fmt.Sprintf(":%v", flags.Port)
 	origins := flags.Origin
 
 	logrus.Infof("websocket server listening on :%v", flags.Port) // always log server starting
@@ -65,6 +65,6 @@ func StartServer(ctx context.Context, c *cli.Command) error {
 		}
 	})
 
-	logrus.Fatal(http.ListenAndServe(fmt.Sprintf(":%v", flags.Port), nil))
+	logrus.Fatal(http.ListenAndServe(port, nil))
 	return nil
 }
