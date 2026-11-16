@@ -15,6 +15,7 @@ func main() {
 		Flags: []cli.Flag{
 			gosocketcli.PortFlag,
 			gosocketcli.LoggingFlag,
+			gosocketcli.OriginFlag,
 		},
 		Action: gosocketcli.StartServer,
 	}

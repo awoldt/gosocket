@@ -6,12 +6,14 @@ import (
 )
 
 type FlagConfig struct {
-	Port string
-	Log  bool
+	Port   string
+	Log    bool
+	Origin []string
 }
 
 const PortFlagName = "port"
 const LogFlagName = "log"
+const OriginFlagName = "origin"
 
 var PortFlag = &cli.StringFlag{
 	Name:  PortFlagName,
@@ -25,13 +27,21 @@ var LoggingFlag = &cli.BoolFlag{
 	Value: false,
 }
 
+var OriginFlag = &cli.StringSliceFlag{
+	Name:  OriginFlagName,
+	Usage: "Origins allowed to connect",
+	Value: []string{},
+}
+
 func GetFlagConfig(c *cli.Command) FlagConfig {
 	Port := c.String(PortFlagName)
 	Log := c.Bool(LogFlagName)
+	Origin := c.StringSlice(OriginFlagName)
 
 	return FlagConfig{
 		Port,
 		Log,
+		Origin,
 	}
 }
 

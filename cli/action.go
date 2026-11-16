@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/awoldt/gosocket/socket"
 	"github.com/gorilla/websocket"
@@ -19,11 +20,24 @@ func StartServer(ctx context.Context, c *cli.Command) error {
 		shouldLog = true
 	}
 
+	origins := flags.Origin
+
 	logrus.Infof("websocket server listening on :%v", flags.Port) // always log server starting
 
 	var upgrader = websocket.Upgrader{}
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		// the upgrader will always check if origin header is set
+		// if user doesnt pass custom origins, allow connection
+		reqOrigin := r.Header.Get("origin")
+		if len(origins) == 0 {
+			upgrader.CheckOrigin = func(r *http.Request) bool { return true }
+		} else {
+			upgrader.CheckOrigin = func(r *http.Request) bool {
+				return slices.Contains(origins, reqOrigin)
+			}
+		}
+
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			logrus.Error(err)
